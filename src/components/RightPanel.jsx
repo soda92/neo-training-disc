@@ -69,24 +69,17 @@ function RightPanel({ activeTab, activeExercise, stats, settings, setSettings })
   }, [activeExercise]);
 
   const handleSettingChange = (key, val) => {
-    setSettings((prev) => {
-      const next = { ...prev, [key]: parseFloat(val) };
-      
-      // If updating scanlines intensity, update the overlay directly in the DOM
-      if (key === 'scanlineIntensity') {
-        const overlay = document.querySelector('.crt-overlay');
-        if (overlay) {
-          overlay.style.opacity = parseFloat(val);
-        }
-      }
-      return next;
-    });
+    setSettings((prev) => ({ ...prev, [key]: parseFloat(val) }));
   };
 
   return (
     <section className="right-panel">
       {/* 3D WebGL Viewport */}
       <div className="canvas-container">
+        {/* CRT scanlines and flicker overlays restricted to the 3D container */}
+        <div className="crt-overlay" style={{ opacity: settings.scanlineIntensity }}></div>
+        <div className="crt-flicker"></div>
+
         {/* Diagnostics HUD Display */}
         <div className="canvas-hud">
           <div className="hud-line">PROGRAM_ID: <b style={{ color: '#fff' }}>{activeExercise.toUpperCase()}.EXE</b></div>

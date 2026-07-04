@@ -28,39 +28,39 @@ const MatrixRainShader = {
 
       if (mode < 0.5) {
         // --- MATRIX RAIN MODE ---
-        // Column size
-        float numCols = 40.0;
+        // Column size (reduced from 40 to 18 for clarity)
+        float numCols = 18.0;
         float colId = floor(vUv.x * numCols);
         float colUvX = fract(vUv.x * numCols);
 
+        // Hide ~65% of the columns randomly to reduce density and clear the space
+        float colActive = step(0.65, random(colId + 7.12));
+
         // Falling seed values per column
         float colOffset = random(colId) * 10.0;
-        float colSpeed = (random(colId) * 0.4 + 0.3) * speed;
+        float colSpeed = (random(colId) * 0.35 + 0.2) * speed;
         
         // Vertical coordinates with speed
         float yCoord = vUv.y + time * colSpeed + colOffset;
         
-        // Row grid
-        float numRows = 25.0;
+        // Row grid (reduced from 25 to 14)
+        float numRows = 14.0;
         float rowId = floor(yCoord * numRows);
         float rowUvY = fract(yCoord * numRows);
-
-        // Density of drops
-        float dropIntensity = fract(rowId * 0.05);
 
         // Falling glow tail
         float dropProgress = fract(yCoord);
         float tail = smoothstep(0.0, 0.9, dropProgress) * (1.0 - smoothstep(0.9, 1.0, dropProgress));
         
-        // Combine grid and tail
-        float lineGrid = step(0.1, colUvX) * step(0.1, rowUvY);
-        float finalGlow = tail * lineGrid * (0.3 + 0.7 * random(rowId + colId));
+        // Combine grid, tail, and active gate
+        float lineGrid = step(0.15, colUvX) * step(0.15, rowUvY);
+        float finalGlow = tail * lineGrid * (0.2 + 0.8 * random(rowId + colId)) * colActive;
 
-        // Color mix
-        color = vec3(0.0, 1.0, 0.4) * finalGlow * 0.95;
-        // Sparking head of the drop
-        if (dropProgress > 0.95) {
-          color = vec3(0.8, 1.0, 0.9) * lineGrid;
+        // Color mix - significantly dimmed (from 0.95 to 0.15) for high clarity
+        color = vec3(0.0, 1.0, 0.4) * finalGlow * 0.18;
+        // Sparking head of the drop - dim green instead of bright white
+        if (dropProgress > 0.94) {
+          color = vec3(0.0, 0.8, 0.3) * 0.25 * lineGrid * colActive;
         }
 
       } else {
@@ -78,7 +78,7 @@ const MatrixRainShader = {
         color = vec3(0.0, 0.9, 0.4) * glow * 1.2;
       }
 
-      gl_FragColor = vec4(color, color.g * 0.85); // Alpha based on green intensity
+      gl_FragColor = vec4(color, color.g * 0.35); // Alpha based on green intensity
     }
   `
 };
