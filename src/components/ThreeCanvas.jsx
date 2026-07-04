@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildDummy } from '../utils/dummyBuilder.js';
+import { getActiveAnimation } from '../utils/animations.js';
 
 // Custom Fragment Shader for falling Matrix code rain
 const MatrixRainShader = {
@@ -255,16 +256,19 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
       }
 
       // --- PROCEDURAL ANIMATIONS FOR EXERCISES ---
+      let targetFocusY = 1.8;
+
       if (jointsRef.current && dummyRef.current) {
         const j = jointsRef.current;
         const d = dummyRef.current;
         const time = elapsedTime * 2.5 * settings.rotationSpeed;
 
-        // Reset positions/rotations to default base state first
+        // Reset positions/rotations/scales to default base state first
         d.position.set(0, 0, 0);
         d.rotation.set(0, 0, 0);
+        j.chest.scale.set(1.0, 1.0, 1.0);
         
-        j.pelvis.position.set(0, 2.0, 0);
+        j.pelvis.position.set(0, 1.9, 0);
         j.spine.rotation.set(0, 0, 0);
         j.chest.rotation.set(0, 0, 0);
         j.neck.rotation.set(0, 0, 0);
@@ -283,312 +287,23 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
         j.rightShoulder.rotation.set(0, 0, -Math.PI / 6);
         j.rightElbow.rotation.set(0, 0, 0);
 
-        switch (activeExercise) {
-          case 'squats': {
-            // Pelvis goes up/down
-            const cycle = Math.sin(time);
-            const squatDepth = (cycle * 0.5) - 0.5; // range -1.0 to 0
-            
-            j.pelvis.position.y = 2.0 + squatDepth * 0.8;
-            
-            // Hips hinge forward
-            j.leftHip.rotation.x = -squatDepth * 1.1;
-            j.rightHip.rotation.x = -squatDepth * 1.1;
-            
-            // Knees flex backwards
-            j.leftKnee.rotation.x = squatDepth * 2.2;
-            j.rightKnee.rotation.x = squatDepth * 2.2;
-            
-            // Ankles flex forward to keep feet flat
-            j.leftAnkle.rotation.x = -squatDepth * 1.1;
-            j.rightAnkle.rotation.x = -squatDepth * 1.1;
-            
-            // Spine hinges slightly forward
-            j.spine.rotation.x = -squatDepth * 0.3;
-            
-            // Arms rise forward for balance
-            j.leftShoulder.rotation.z = Math.PI / 2;
-            j.leftShoulder.rotation.x = -squatDepth * 1.5;
-            j.rightShoulder.rotation.z = -Math.PI / 2;
-            j.rightShoulder.rotation.x = -squatDepth * 1.5;
-            break;
-          }
-          case 'lunges': {
-            // Reverse Lunges: alternates left/right leg back
-            const cycle = Math.sin(time * 0.8); // slower cycle
-            const isLeft = cycle > 0;
-            const depth = Math.abs(cycle);
-            
-            j.pelvis.position.y = 2.0 - depth * 0.7;
-            
-            if (isLeft) {
-              // Left leg steps back
-              j.leftHip.rotation.x = depth * 1.2; // back extension
-              j.leftKnee.rotation.x = -depth * 1.6; // bent knee
-              j.leftAnkle.rotation.x = depth * 0.4;
-              
-              // Right leg (front leg)
-              j.rightHip.rotation.x = -depth * 0.9; // forward flexion
-              j.rightKnee.rotation.x = depth * 1.8; // bent knee
-              j.rightAnkle.rotation.x = -depth * 0.9; // ankle flex
-            } else {
-              // Right leg steps back
-              j.rightHip.rotation.x = depth * 1.2;
-              j.rightKnee.rotation.x = -depth * 1.6;
-              j.rightAnkle.rotation.x = depth * 0.4;
-              
-              // Left leg (front leg)
-              j.leftHip.rotation.x = -depth * 0.9;
-              j.leftKnee.rotation.x = depth * 1.8;
-              j.leftAnkle.rotation.x = -depth * 0.9;
-            }
-            // Spine stable, arms on hips
-            j.leftShoulder.rotation.z = Math.PI / 4;
-            j.leftElbow.rotation.y = -Math.PI / 3;
-            j.rightShoulder.rotation.z = -Math.PI / 4;
-            j.rightElbow.rotation.y = Math.PI / 3;
-            break;
-          }
-          case 'bridges': {
-            // Lie flat, lift pelvis
-            d.rotation.x = -Math.PI / 2;
-            d.position.z = -0.5;
-            
-            // Adjust leg joints to be bent (feet flat on floor while lying)
-            j.leftHip.position.y = -0.1; // adjust hip pivot
-            j.leftHip.rotation.x = -1.0; 
-            j.leftKnee.rotation.x = 2.0; 
-            j.leftAnkle.rotation.x = -1.0;
-
-            j.rightHip.position.y = -0.1;
-            j.rightHip.rotation.x = -1.0; 
-            j.rightKnee.rotation.x = 2.0; 
-            j.rightAnkle.rotation.x = -1.0;
-
-            // Lift hips (pelvis drives up towards ceiling - along global Z / local Y)
-            const cycle = Math.sin(time) * 0.5 + 0.5; // 0 to 1
-            j.pelvis.position.y = 0.5 + cycle * 0.8;
-            
-            // Hips extend as pelvis rises
-            j.leftHip.rotation.x = -1.0 + cycle * 0.7;
-            j.rightHip.rotation.x = -1.0 + cycle * 0.7;
-            j.leftKnee.rotation.x = 2.0 - cycle * 0.8;
-            j.rightKnee.rotation.x = 2.0 - cycle * 0.8;
-            break;
-          }
-          case 'plank': {
-            // Horizontal rigid board stance, slightly tilted
-            d.rotation.x = -Math.PI / 2.3;
-            d.position.y = 0.65;
-            
-            // Ankles extended, knees locked, hips straight
-            j.leftAnkle.rotation.x = 0.6;
-            j.rightAnkle.rotation.x = 0.6;
-            
-            // Alternate shoulder taps
-            const tapCycle = Math.sin(time * 0.8);
-            if (tapCycle > 0) {
-              // Left hand stays down, right hand taps left shoulder
-              j.rightShoulder.rotation.x = -0.5;
-              j.rightShoulder.rotation.z = Math.PI / 4; // cross chest
-              j.rightElbow.rotation.z = -Math.PI / 1.8;
-            } else {
-              // Right hand stays down, left hand taps right shoulder
-              j.leftShoulder.rotation.x = -0.5;
-              j.leftShoulder.rotation.z = -Math.PI / 4; // cross chest
-              j.leftElbow.rotation.z = Math.PI / 1.8;
-            }
-            break;
-          }
-          case 'wall-sit': {
-            // Static 90 deg sit
-            j.pelvis.position.y = 1.35;
-            j.pelvis.position.z = -0.5; // lean back
-            
-            j.leftHip.rotation.x = 1.4; // 90 deg
-            j.leftKnee.rotation.x = -1.4; // 90 deg
-            j.leftAnkle.rotation.x = 0;
-
-            j.rightHip.rotation.x = 1.4;
-            j.rightKnee.rotation.x = -1.4;
-            j.rightAnkle.rotation.x = 0;
-            
-            // Arms extended forward, trembling slightly
-            const tremor = Math.sin(elapsedTime * 60.0) * 0.012; // muscle burn tremor!
-            j.leftShoulder.rotation.z = Math.PI / 2;
-            j.leftShoulder.rotation.x = tremor;
-            j.rightShoulder.rotation.z = -Math.PI / 2;
-            j.rightShoulder.rotation.x = tremor;
-            break;
-          }
-          case 'ma-bu': {
-            // Deep wide squat, back straight
-            j.pelvis.position.y = 1.3;
-            
-            // Rotate hips outward and flex
-            j.leftHip.rotation.z = Math.PI / 6;
-            j.leftHip.rotation.x = 1.2;
-            j.leftKnee.rotation.x = -1.7;
-            j.leftAnkle.rotation.x = 0.5;
-            
-            j.rightHip.rotation.z = -Math.PI / 6;
-            j.rightHip.rotation.x = 1.2;
-            j.rightKnee.rotation.x = -1.7;
-            j.rightAnkle.rotation.x = 0.5;
-            
-            // Arms extended forward, steady
-            j.leftShoulder.rotation.z = Math.PI / 2;
-            j.rightShoulder.rotation.z = -Math.PI / 2;
-            break;
-          }
-          case 'down-dog': {
-            // Alternate between Down Dog (V shape) and Plank (flat)
-            const cycle = Math.sin(time * 0.6) * 0.5 + 0.5; // 0 to 1
-            
-            // Intermediate rotations
-            d.position.y = 0.7 + cycle * 0.6;
-            d.rotation.x = -Math.PI / 2.3 + cycle * 0.5; // tilts upward in down dog
-            
-            j.pelvis.position.y = 2.0 - cycle * 0.3;
-            j.spine.rotation.x = cycle * 0.5;
-            
-            // Hips hinge deep in down dog
-            j.leftHip.rotation.x = cycle * 0.8;
-            j.rightHip.rotation.x = cycle * 0.8;
-            
-            // Arms overhead in down dog
-            j.leftShoulder.rotation.z = Math.PI / 6 - cycle * Math.PI / 2.5;
-            j.rightShoulder.rotation.z = -Math.PI / 6 + cycle * Math.PI / 2.5;
-            break;
-          }
-          case 'crescent': {
-            // Static crescent lunge, arms overhead
-            j.pelvis.position.y = 1.45;
-            
-            // Left leg forward
-            j.leftHip.rotation.x = -1.0;
-            j.leftKnee.rotation.x = 1.7;
-            j.leftAnkle.rotation.x = -0.7;
-            
-            // Right leg back
-            j.rightHip.rotation.x = 1.2;
-            j.rightKnee.rotation.x = -0.5;
-            
-            // Arms high overhead
-            j.leftShoulder.rotation.z = Math.PI - 0.2;
-            j.rightShoulder.rotation.z = -Math.PI + 0.2;
-            break;
-          }
-          case 'malasana': {
-            // Deepest squat, chest high, palms together
-            j.pelvis.position.y = 0.9;
-            
-            j.leftHip.rotation.z = Math.PI / 5;
-            j.leftHip.rotation.x = 1.7;
-            j.leftKnee.rotation.x = -2.3;
-            j.leftAnkle.rotation.x = 0.6;
-
-            j.rightHip.rotation.z = -Math.PI / 5;
-            j.rightHip.rotation.x = 1.7;
-            j.rightKnee.rotation.x = -2.3;
-            j.rightAnkle.rotation.x = 0.6;
-            
-            // Hands at chest
-            j.leftShoulder.rotation.z = Math.PI / 3;
-            j.leftElbow.rotation.z = Math.PI / 2;
-            j.rightShoulder.rotation.z = -Math.PI / 3;
-            j.rightElbow.rotation.z = -Math.PI / 2;
-            break;
-          }
-          case 'forward-fold': {
-            // Sit flat, fold body completely forward
-            d.rotation.x = -Math.PI / 2;
-            d.position.z = -0.6;
-            j.pelvis.position.y = 0.3;
-            
-            // Legs straight out in front
-            j.leftHip.rotation.x = 0;
-            j.rightHip.rotation.x = 0;
-            
-            // Hips and back fully bent forward
-            j.pelvis.rotation.x = 1.3;
-            j.spine.rotation.x = 0.5;
-            
-            // Hands reaching toes
-            j.leftShoulder.rotation.z = Math.PI / 2;
-            j.leftShoulder.rotation.x = 0.8;
-            j.rightShoulder.rotation.z = -Math.PI / 2;
-            j.rightShoulder.rotation.x = 0.8;
-            break;
-          }
-          case 'water-fire': {
-            // Floating in empty space, arms spread, rotating slowly
-            const hover = Math.sin(elapsedTime * 0.8) * 0.2;
-            d.position.y = 1.8 + hover;
-            d.rotation.y = elapsedTime * 0.15;
-            d.rotation.x = Math.sin(elapsedTime * 0.3) * 0.1;
-            
-            // Relaxed limbs
-            j.leftShoulder.rotation.z = Math.PI / 2.5;
-            j.rightShoulder.rotation.z = -Math.PI / 2.5;
-            j.leftElbow.rotation.y = -Math.PI / 6;
-            j.rightElbow.rotation.y = Math.PI / 6;
-            
-            j.leftHip.rotation.x = 0.2;
-            j.rightHip.rotation.x = 0.2;
-            j.leftKnee.rotation.x = -0.3;
-            j.rightKnee.rotation.x = -0.3;
-            break;
-          }
-          case 'inhale':
-          case 'hold':
-          case 'exhale':
-          case 'xin-zhai': {
-            // Meditative cross-legged lotus position, hovering
-            const hover = Math.sin(elapsedTime * 0.5) * 0.1;
-            d.position.y = 1.2 + hover;
-            d.position.z = -0.2;
-            
-            // Cross legs
-            j.leftHip.rotation.z = Math.PI / 4;
-            j.leftHip.rotation.x = 1.3;
-            j.leftKnee.rotation.x = -2.1;
-            
-            j.rightHip.rotation.z = -Math.PI / 4;
-            j.rightHip.rotation.x = 1.3;
-            j.rightKnee.rotation.x = -2.1;
-
-            // Rest hands on knees (glowing flow)
-            j.leftShoulder.rotation.z = Math.PI / 4;
-            j.leftElbow.rotation.z = Math.PI / 4;
-            j.rightShoulder.rotation.z = -Math.PI / 4;
-            j.rightElbow.rotation.z = -Math.PI / 4;
-            
-            // Expand/Contract chest (breathing simulation)
-            let breathExp = 1.0;
-            if (activeExercise === 'inhale') {
-              // 4s inhale: expand chest
-              breathExp = 1.0 + (time % 4.0) * 0.05;
-            } else if (activeExercise === 'hold') {
-              breathExp = 1.2;
-            } else if (activeExercise === 'exhale') {
-              // 8s exhale: contract chest
-              breathExp = 1.2 - (time % 8.0) * 0.025;
-            }
-            j.chest.scale.set(breathExp, 1.0, breathExp);
-            break;
-          }
-          default: {
-            // Default standby breathing idle
-            const breath = Math.sin(elapsedTime * 1.5);
-            j.chest.scale.set(1.0 + breath * 0.02, 1.0, 1.0 + breath * 0.02);
-            j.pelvis.position.y = 2.0 + breath * 0.02;
-            j.leftShoulder.rotation.z = Math.PI / 6 + breath * 0.02;
-            j.rightShoulder.rotation.z = -Math.PI / 6 - breath * 0.02;
-            break;
-          }
+        // Run modular animation runner
+        const anim = getActiveAnimation(activeExercise);
+        if (anim) {
+          targetFocusY = anim(j, time, d, activeExercise);
+        } else {
+          // Default idle breathing pacer
+          const breath = Math.sin(elapsedTime * 1.5);
+          j.chest.scale.set(1.0 + breath * 0.025, 1.0, 1.0 + breath * 0.025);
+          j.pelvis.position.y = 1.9 + breath * 0.02;
+          j.leftShoulder.rotation.z = Math.PI / 6 + breath * 0.025;
+          j.rightShoulder.rotation.z = -Math.PI / 6 - breath * 0.025;
+          targetFocusY = 1.8;
         }
       }
+
+      // Smooth camera height tracking (lerp target focus height)
+      controls.target.y += (targetFocusY - controls.target.y) * 0.06;
 
       controls.update();
       renderer.render(scene, camera);
