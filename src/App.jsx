@@ -68,6 +68,56 @@ function App() {
     return () => clearInterval(interval);
   }, [activeTab, activeExercise]);
 
+  // Keyboard navigation for traversing tabs and exercises via arrow keys
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Avoid intercepting arrow keys if typing in interactive inputs
+      if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') {
+        return;
+      }
+
+      const tabs = ['intro', 'pathway-a', 'pathway-b', 'sleep-transitions'];
+      
+      const tabExercises = {
+        'intro': [],
+        'pathway-a': ['squats', 'lunges', 'bridges', 'plank', 'wall-sit'],
+        'pathway-b': ['ma-bu', 'downward-dog', 'seated-twist', 'malasana', 'forward-fold'],
+        'sleep-transitions': ['water-fire', 'xin-zhai']
+      };
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const currentIdx = tabs.indexOf(activeTab);
+        const nextIdx = (currentIdx - 1 + tabs.length) % tabs.length;
+        handleTabChange(tabs[nextIdx]);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const currentIdx = tabs.indexOf(activeTab);
+        const nextIdx = (currentIdx + 1) % tabs.length;
+        handleTabChange(tabs[nextIdx]);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const exercises = tabExercises[activeTab] || [];
+        if (exercises.length > 0) {
+          const currentIdx = exercises.indexOf(activeExercise);
+          const nextIdx = currentIdx === -1 ? exercises.length - 1 : (currentIdx - 1 + exercises.length) % exercises.length;
+          setActiveExercise(exercises[nextIdx]);
+        }
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const exercises = tabExercises[activeTab] || [];
+        if (exercises.length > 0) {
+          const currentIdx = exercises.indexOf(activeExercise);
+          const nextIdx = currentIdx === -1 ? 0 : (currentIdx + 1) % exercises.length;
+          setActiveExercise(exercises[nextIdx]);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeTab, activeExercise]);
+
   // Adjust active exercise when shifting tabs
   const handleTabChange = (tabId) => {
     setActiveTab(tabId);

@@ -158,57 +158,107 @@ export const exerciseAnimations = {
 
   // 4. Plank Shoulder Taps
   plank: (joints, time, rootObject, _, guides) => {
+    // Plank board position (horizontal, raised off the ground)
     rootObject.rotation.x = -Math.PI / 2.3;
     rootObject.position.y = 0.75;
     
+    // Knees locked, ankles flexed
     joints.leftKnee.rotation.x = 0;
     joints.rightKnee.rotation.x = 0;
     joints.leftAnkle.rotation.x = 0.55;
     joints.rightAnkle.rotation.x = 0.55;
     joints.pelvis.position.y = 1.9;
-    joints.spine.rotation.x = 0;
 
     const loopDuration = 6.0;
     const progress = (time % loopDuration) / loopDuration;
     let tapIntensity = 0.0;
 
     if (progress < 0.25) {
-      const t = Math.sin((progress / 0.25) * Math.PI);
-      joints.rightShoulder.rotation.x = -0.6 * t;
-      joints.rightShoulder.rotation.z = -Math.PI / 6 + (Math.PI / 2) * t; 
-      joints.rightElbow.rotation.x = 1.6 * t;
-      joints.leftShoulder.rotation.z = Math.PI / 7;
-      rootObject.position.x = 0.08 * t;
+      // --- Phase 1: Right hand taps left shoulder ---
+      const t = Math.sin((progress / 0.25) * Math.PI); // 0 -> 1 -> 0 curve
       tapIntensity = t;
+
+      // 1. Tapping Arm (Right) - smooth, organic bend
+      joints.rightShoulder.rotation.x = -0.38 * Math.sin(t * Math.PI / 2); // lift shoulder forward
+      joints.rightShoulder.rotation.z = -Math.PI / 6 + (Math.PI / 2.15) * Math.pow(t, 1.4); // reach chest inward
+      joints.rightElbow.rotation.x = 1.9 * Math.sin(t * Math.PI / 2); // flex elbow
+      joints.rightWrist.rotation.x = 0.4 * t;
+
+      // 2. Supporting Arm (Left) - locked vertical column pressing into ground
+      joints.leftShoulder.rotation.x = 0;
+      joints.leftShoulder.rotation.z = Math.PI / 2.05; // lock straight down
+      joints.leftElbow.rotation.set(0, 0, 0); // locked elbow
+
+      // 3. Torso Weight Shift & Neck gaze
+      joints.spine.rotation.z = -0.08 * t; // tilt chest to support side
+      joints.neck.rotation.y = 0.15 * t; // turn neck slightly to look at tap zone
+      joints.neck.rotation.x = 0.08 * t;
+      rootObject.position.x = 0.08 * t; // shift root left
+
+      // 4. Highlight stabilization force on the left hand
+      const supportPos = new THREE.Vector3();
+      joints.leftWrist.getWorldPosition(supportPos);
+      guides.ringL.position.copy(supportPos);
+      guides.ringL.rotation.x = Math.PI / 2;
+      const s = 1.1 + Math.sin(time * 8.0) * 0.08;
+      guides.ringL.scale.set(s, s, 1.0);
+      guides.ringL.visible = true;
     } 
     else if (progress >= 0.5 && progress < 0.75) {
+      // --- Phase 3: Left hand taps right shoulder ---
       const t = Math.sin(((progress - 0.5) / 0.25) * Math.PI);
-      joints.leftShoulder.rotation.x = -0.6 * t;
-      joints.leftShoulder.rotation.z = Math.PI / 6 - (Math.PI / 2) * t;
-      joints.leftElbow.rotation.x = 1.6 * t;
-      joints.rightShoulder.rotation.z = -Math.PI / 7;
-      rootObject.position.x = -0.08 * t;
       tapIntensity = t;
+
+      // 1. Tapping Arm (Left)
+      joints.leftShoulder.rotation.x = -0.38 * Math.sin(t * Math.PI / 2);
+      joints.leftShoulder.rotation.z = Math.PI / 6 - (Math.PI / 2.15) * Math.pow(t, 1.4);
+      joints.leftElbow.rotation.x = 1.9 * Math.sin(t * Math.PI / 2);
+      joints.leftWrist.rotation.x = 0.4 * t;
+
+      // 2. Supporting Arm (Right) - locked vertical column pressing ground
+      joints.rightShoulder.rotation.x = 0;
+      joints.rightShoulder.rotation.z = -Math.PI / 2.05; // lock straight down
+      joints.rightElbow.rotation.set(0, 0, 0); // locked elbow
+
+      // 3. Torso Weight Shift & Gaze
+      joints.spine.rotation.z = 0.08 * t;
+      joints.neck.rotation.y = -0.15 * t;
+      joints.neck.rotation.x = 0.08 * t;
+      rootObject.position.x = -0.08 * t; // shift root right
+
+      // 4. Highlight stabilization force on the right hand
+      const supportPos = new THREE.Vector3();
+      joints.rightWrist.getWorldPosition(supportPos);
+      guides.ringR.position.copy(supportPos);
+      guides.ringR.rotation.x = Math.PI / 2;
+      const s = 1.1 + Math.sin(time * 8.0) * 0.08;
+      guides.ringR.scale.set(s, s, 1.0);
+      guides.ringR.visible = true;
     } 
     else {
-      joints.leftShoulder.rotation.z = Math.PI / 6;
-      joints.rightShoulder.rotation.z = -Math.PI / 6;
+      // --- Phase 2 & 4: Standard double-arm plank hold ---
+      joints.leftShoulder.rotation.z = Math.PI / 2.25; // solid locked angles
+      joints.rightShoulder.rotation.z = -Math.PI / 2.25;
+      joints.leftElbow.rotation.set(0, 0, 0);
+      joints.rightElbow.rotation.set(0, 0, 0);
+      joints.spine.rotation.z = 0;
+      joints.neck.rotation.set(0, 0, 0);
     }
 
-    // --- GUIDES: Highlight Core Stability Box ---
-    // Place wireframe box around chest/spine to show static core stability engagement
+    // --- CORE GUIDE: Highlight Core Stability Cylinder ---
     const corePos = new THREE.Vector3(0, 0.15, 0);
     corePos.applyMatrix4(joints.chest.matrixWorld); // Torso position
     guides.box.position.copy(corePos);
     guides.box.rotation.copy(rootObject.rotation);
-    // Pulse box scale depending on shoulder tap load
-    const boxScale = 1.0 + tapIntensity * 0.1 + Math.sin(time * 5.0) * 0.03;
+    // Cylinder is rotated 90 deg relative to torso for alignment along the spine
+    guides.box.rotation.z += Math.PI / 2; 
+    
+    const boxScale = 1.0 + tapIntensity * 0.08 + Math.sin(time * 4.0) * 0.02;
     guides.box.scale.set(boxScale, boxScale, boxScale);
     guides.box.visible = true;
 
     return {
       focusY: 0.5,
-      // Low side-diagonal camera looking down the length of the spine
       cameraOffset: new THREE.Vector3(3.2, 0.6, 2.5)
     };
   },
@@ -436,11 +486,12 @@ export const exerciseAnimations = {
 
   // Water-Fire Balance
   'water-fire': (joints, time, rootObject, _, guides) => {
-    const hover = Math.sin(time * 0.3) * 0.25;
-    rootObject.position.y = 1.85 + hover;
+    const hover = Math.sin(time * 0.3) * 0.05; // subtle grounding hover
+    rootObject.position.y = hover; // keep feet grounded on floor
     rootObject.rotation.y = time * 0.08;
-    rootObject.rotation.x = Math.sin(time * 0.15) * 0.12;
+    rootObject.rotation.x = Math.sin(time * 0.15) * 0.04; // subtle sway
     
+    joints.pelvis.position.y = 1.85; // stand straight on floor
     joints.leftShoulder.rotation.z = Math.PI / 2.3;
     joints.rightShoulder.rotation.z = -Math.PI / 2.3;
     joints.leftElbow.rotation.y = -Math.PI / 5;
@@ -451,17 +502,18 @@ export const exerciseAnimations = {
     joints.rightKnee.rotation.x = -0.25;
 
     return {
-      focusY: 1.85 + hover,
-      cameraOffset: new THREE.Vector3(0, 0.3, 4.5)
+      focusY: 1.6 + hover,
+      cameraOffset: new THREE.Vector3(0, 0.2, 4.2)
     };
   },
 
   // Fasting of the Heart (Breathing waves)
   'xin-zhai': (joints, time, rootObject, activeExercise, guides) => {
-    const hover = Math.sin(time * 0.2) * 0.15;
-    rootObject.position.y = 1.25 + hover;
+    const hover = Math.sin(time * 0.2) * 0.06; // gentle seated floating hover
+    rootObject.position.y = hover; 
     rootObject.position.z = -0.1;
     
+    joints.pelvis.position.y = 0.45; // sit flat on floor cross-legged
     joints.leftHip.rotation.z = Math.PI / 3.8;
     joints.leftHip.rotation.x = 1.35;
     joints.leftKnee.rotation.x = -2.15;
@@ -509,9 +561,9 @@ export const exerciseAnimations = {
     }
 
     return {
-      focusY: 1.25 + hover,
+      focusY: 0.55 + hover,
       // Frontal close up for breathing focus
-      cameraOffset: new THREE.Vector3(0.0, 0.2, 3.2)
+      cameraOffset: new THREE.Vector3(0.0, 0.1, 2.8)
     };
   }
 };

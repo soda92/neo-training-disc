@@ -220,9 +220,9 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
     const guidesGroup = new THREE.Group();
     scene.add(guidesGroup);
 
-    // Torus rings for highlighting active joint flexion (hips/knees)
+    // Torus rings for highlighting active joint flexion (hips/knees) - colored electric cyan
     const ringGeo = new THREE.TorusGeometry(0.25, 0.012, 8, 24);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.8 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, transparent: true, opacity: 0.85 });
     const ringL = new THREE.Mesh(ringGeo, ringMat);
     const ringR = new THREE.Mesh(ringGeo, ringMat);
     ringL.rotation.x = Math.PI / 2;
@@ -230,9 +230,9 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
     guidesGroup.add(ringL);
     guidesGroup.add(ringR);
 
-    // Bounding wireframe box to showcase core abdominal/spine alignment
-    const boxGeo = new THREE.BoxGeometry(0.72, 0.65, 0.44);
-    const boxMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, wireframe: true, transparent: true, opacity: 0.65 });
+    // Bounding wireframe cylinder (open) representing the abdominal/spine core cylinder
+    const boxGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.68, 12, 1, true);
+    const boxMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, wireframe: true, transparent: true, opacity: 0.7 });
     const guideBox = new THREE.Mesh(boxGeo, boxMat);
     guidesGroup.add(guideBox);
 
@@ -240,7 +240,7 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
     const waves = [];
     for (let i = 0; i < 3; i++) {
       const waveGeo = new THREE.RingGeometry(0.99, 1.0, 32);
-      const waveMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+      const waveMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff, side: THREE.DoubleSide, transparent: true, opacity: 0 });
       const wave = new THREE.Mesh(waveGeo, waveMat);
       guidesGroup.add(wave);
       waves.push(wave);

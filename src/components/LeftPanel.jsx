@@ -33,6 +33,17 @@ function LeftPanel({ activeTab, onTabChange, activeExercise, setActiveExercise }
   const [roundNumber, setRoundNumber] = useState(1);
   const circuitTimerRef = useRef(null);
 
+  // Auto-scroll the active exercise card into view when selected via keyboard/clicks
+  useEffect(() => {
+    const activeCard = document.querySelector('.exercise-card.active');
+    if (activeCard) {
+      activeCard.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest'
+      });
+    }
+  }, [activeExercise]);
+
   // Pathway A exercises definitions
   const pathwayAExercises = [
     { id: 'squats', name: 'Tempo Squats (3-0-3)', duration: 45, rest: 15, desc: 'Lower for 3s, ascend for 3s. No momentum. Target: glycogen depletion without overheating.' },
