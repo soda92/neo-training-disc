@@ -168,6 +168,10 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
     controls.maxDistance = 15;
     controls.target.set(0, 1.8, 0); // Focus on dummy torso
 
+    // Enable native auto-rotation for orbital camera sweeps
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.5;
+
     // --- ADD GRID FLOOR ---
     const gridGeometry = new THREE.PlaneGeometry(30, 30, 80, 80);
     const gridMaterial = new THREE.ShaderMaterial({
@@ -212,6 +216,43 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
     polarHelper.position.y = 0.01;
     scene.add(polarHelper);
 
+    // --- ADD 3D BIOMECHANICAL GUIDES ---
+    const guidesGroup = new THREE.Group();
+    scene.add(guidesGroup);
+
+    // Torus rings for highlighting active joint flexion (hips/knees)
+    const ringGeo = new THREE.TorusGeometry(0.25, 0.012, 8, 24);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, transparent: true, opacity: 0.8 });
+    const ringL = new THREE.Mesh(ringGeo, ringMat);
+    const ringR = new THREE.Mesh(ringGeo, ringMat);
+    ringL.rotation.x = Math.PI / 2;
+    ringR.rotation.x = Math.PI / 2;
+    guidesGroup.add(ringL);
+    guidesGroup.add(ringR);
+
+    // Bounding wireframe box to showcase core abdominal/spine alignment
+    const boxGeo = new THREE.BoxGeometry(0.72, 0.65, 0.44);
+    const boxMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, wireframe: true, transparent: true, opacity: 0.65 });
+    const guideBox = new THREE.Mesh(boxGeo, boxMat);
+    guidesGroup.add(guideBox);
+
+    // Concentric expanding ring waves to visualize deep respirator breathing flow
+    const waves = [];
+    for (let i = 0; i < 3; i++) {
+      const waveGeo = new THREE.RingGeometry(0.99, 1.0, 32);
+      const waveMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+      const wave = new THREE.Mesh(waveGeo, waveMat);
+      guidesGroup.add(wave);
+      waves.push(wave);
+    }
+
+    const guides = {
+      ringL,
+      ringR,
+      box: guideBox,
+      waves
+    };
+
     // --- RESIZE HANDLER ---
     const handleResize = () => {
       if (!containerRef.current || !rendererRef.current) return;
@@ -248,15 +289,25 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
         uniformsRef.current.mode.value = 0.0;
       }
 
-      // Orbit camera slowly around dummy if user is not actively dragging
-      if (!controls.state === -1) {
-        scene.rotation.y = elapsedTime * 0.02 * settings.rotationSpeed;
+      // Control OrbitControls autoRotate dynamically
+      // Disable rotation during deep breathing exercises to keep pacer focused front-on
+      const isBreathing = activeExercise === 'xin-zhai' || activeExercise === 'inhale' || activeExercise === 'hold' || activeExercise === 'exhale';
+      if (isBreathing) {
+        controls.autoRotate = false;
       } else {
-        scene.rotation.y = 0; // Lock to controls rotations
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.6 * settings.rotationSpeed;
       }
+
+      // Hide all biomechanical guides by default each frame; active animation will selectively reveal them
+      ringL.visible = false;
+      ringR.visible = false;
+      guideBox.visible = false;
+      waves.forEach(w => { w.visible = false; });
 
       // --- PROCEDURAL ANIMATIONS FOR EXERCISES ---
       let targetFocusY = 1.8;
+      let targetCamOffset = new THREE.Vector3(0, 2.2, 5.0);
 
       if (jointsRef.current && dummyRef.current) {
         const j = jointsRef.current;
@@ -290,7 +341,9 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
         // Run modular animation runner
         const anim = getActiveAnimation(activeExercise);
         if (anim) {
-          targetFocusY = anim(j, time, d, activeExercise);
+          const result = anim(j, time, d, activeExercise, guides);
+          targetFocusY = result.focusY;
+          targetCamOffset = result.cameraOffset;
         } else {
           // Default idle breathing pacer
           const breath = Math.sin(elapsedTime * 1.5);
@@ -303,7 +356,13 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
       }
 
       // Smooth camera height tracking (lerp target focus height)
-      controls.target.y += (targetFocusY - controls.target.y) * 0.06;
+      controls.target.y += (targetFocusY - controls.target.y) * 0.05;
+
+      // Smooth camera offset tracking (only if user is not actively manipulating camera)
+      if (controls.state === -1) {
+        const targetCamPos = new THREE.Vector3().copy(controls.target).add(targetCamOffset);
+        camera.position.lerp(targetCamPos, 0.035);
+      }
 
       controls.update();
       renderer.render(scene, camera);

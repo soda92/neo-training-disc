@@ -1,87 +1,116 @@
 import * as THREE from 'three';
 
 /**
- * Modular animation registry.
- * Each function modifies joint rotations and returns a target camera focus Y.
+ * Modular animation registry with 3D guide indicators and camera presets.
+ * Each animation modifies joints, handles guides, and returns target camera parameters.
  */
 export const exerciseAnimations = {
   // 1. Tempo Squats (3-0-3)
-  squats: (joints, time) => {
+  squats: (joints, time, rootObject, _, guides) => {
     const cycle = Math.sin(time * 0.8);
     const squatDepth = (cycle * 0.5) - 0.5; // -1.0 to 0
     
     joints.pelvis.position.y = 1.9 + squatDepth * 0.75;
     
-    // Hips hinge forward
+    // Leg bending
     joints.leftHip.rotation.x = -squatDepth * 1.1;
     joints.rightHip.rotation.x = -squatDepth * 1.1;
-    
-    // Knees flex backward
     joints.leftKnee.rotation.x = squatDepth * 2.2;
     joints.rightKnee.rotation.x = squatDepth * 2.2;
-    
-    // Ankles flex forward to keep feet flat
     joints.leftAnkle.rotation.x = -squatDepth * 1.1;
     joints.rightAnkle.rotation.x = -squatDepth * 1.1;
-    
-    // Spine hinges forward
     joints.spine.rotation.x = -squatDepth * 0.25;
     
-    // Arms rise forward for counterbalance
+    // Arms rise
     joints.leftShoulder.rotation.z = Math.PI / 2;
     joints.leftShoulder.rotation.x = -squatDepth * 1.4;
     joints.rightShoulder.rotation.z = -Math.PI / 2;
     joints.rightShoulder.rotation.x = -squatDepth * 1.4;
 
-    return 1.9 + squatDepth * 0.6; // camera tracks pelvis drop
+    // --- GUIDES: Highlight active thigh loads ---
+    const scalePulse = 1.0 + Math.sin(time * 6.0) * 0.12;
+    
+    // Position rings around thighs (mid-thigh)
+    // Left side
+    const lPos = new THREE.Vector3(0.24, -0.4, 0); // local mid-thigh
+    lPos.applyMatrix4(joints.leftHip.matrixWorld); // project to world space
+    guides.ringL.position.copy(lPos);
+    guides.ringL.rotation.x = Math.PI / 2 + joints.leftHip.rotation.x;
+    guides.ringL.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringL.visible = true;
+
+    // Right side
+    const rPos = new THREE.Vector3(-0.24, -0.4, 0);
+    rPos.applyMatrix4(joints.rightHip.matrixWorld);
+    guides.ringR.position.copy(rPos);
+    guides.ringR.rotation.x = Math.PI / 2 + joints.rightHip.rotation.x;
+    guides.ringR.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringR.visible = true;
+
+    return {
+      focusY: 1.9 + squatDepth * 0.5,
+      // Side-diagonal angle to view the squat depth profile clearly
+      cameraOffset: new THREE.Vector3(3.4, 0.4, 3.6)
+    };
   },
 
   // 2. Alternating Reverse Lunges
-  lunges: (joints, time) => {
-    const cycle = Math.sin(time * 0.6); // slower lunge cycle
+  lunges: (joints, time, rootObject, _, guides) => {
+    const cycle = Math.sin(time * 0.6);
     const isLeft = cycle > 0;
     const depth = Math.abs(cycle);
     
     joints.pelvis.position.y = 1.9 - depth * 0.6;
     
     if (isLeft) {
-      // Left leg goes back
-      joints.leftHip.rotation.x = depth * 1.1; // back extension
-      joints.leftKnee.rotation.x = -depth * 1.6; // bent knee
+      joints.leftHip.rotation.x = depth * 1.1;
+      joints.leftKnee.rotation.x = -depth * 1.6;
       joints.leftAnkle.rotation.x = depth * 0.5;
       
-      // Right leg forward
-      joints.rightHip.rotation.x = -depth * 0.85; // forward flex
-      joints.rightKnee.rotation.x = depth * 1.7; // bent knee
+      joints.rightHip.rotation.x = -depth * 0.85;
+      joints.rightKnee.rotation.x = depth * 1.7;
       joints.rightAnkle.rotation.x = -depth * 0.85;
+
+      // Highlight active front knee load (Right knee)
+      const rPos = new THREE.Vector3(0, -0.6, 0);
+      rPos.applyMatrix4(joints.rightHip.matrixWorld);
+      guides.ringR.position.copy(rPos);
+      guides.ringR.rotation.x = Math.PI / 2 + joints.rightKnee.rotation.x;
+      guides.ringR.visible = true;
     } else {
-      // Right leg goes back
       joints.rightHip.rotation.x = depth * 1.1;
       joints.rightKnee.rotation.x = -depth * 1.6;
       joints.rightAnkle.rotation.x = depth * 0.5;
       
-      // Left leg forward
       joints.leftHip.rotation.x = -depth * 0.85;
       joints.leftKnee.rotation.x = depth * 1.7;
       joints.leftAnkle.rotation.x = -depth * 0.85;
+
+      // Highlight active front knee load (Left knee)
+      const lPos = new THREE.Vector3(0, -0.6, 0);
+      lPos.applyMatrix4(joints.leftHip.matrixWorld);
+      guides.ringL.position.copy(lPos);
+      guides.ringL.rotation.x = Math.PI / 2 + joints.leftKnee.rotation.x;
+      guides.ringL.visible = true;
     }
 
-    // Hands on hips
     joints.leftShoulder.rotation.z = Math.PI / 4.5;
     joints.leftElbow.rotation.y = -Math.PI / 3;
     joints.rightShoulder.rotation.z = -Math.PI / 4.5;
     joints.rightElbow.rotation.y = Math.PI / 3;
 
-    return 1.5;
+    return {
+      focusY: 1.5,
+      // Diagonal camera side profile
+      cameraOffset: new THREE.Vector3(3.2, 0.3, 3.6)
+    };
   },
 
   // 3. Glute Bridges
-  bridges: (joints, time, rootObject) => {
-    // Lie flat on ground
+  bridges: (joints, time, rootObject, _, guides) => {
     rootObject.rotation.x = -Math.PI / 2;
     rootObject.position.z = -0.5;
     
-    // Set knees bent, feet flat on ground
     joints.leftHip.position.y = -0.05;
     joints.leftHip.rotation.x = -0.95; 
     joints.leftKnee.rotation.x = 1.9; 
@@ -92,113 +121,140 @@ export const exerciseAnimations = {
     joints.rightKnee.rotation.x = 1.9; 
     joints.rightAnkle.rotation.x = -0.95;
 
-    // Pelvis bridges up and down
     const cycle = Math.sin(time * 0.8) * 0.5 + 0.5; // 0 to 1
     joints.pelvis.position.y = 0.5 + cycle * 0.75;
     
-    // Hips extend as pelvis rises
     joints.leftHip.rotation.x = -0.95 + cycle * 0.7;
     joints.rightHip.rotation.x = -0.95 + cycle * 0.7;
     joints.leftKnee.rotation.x = 1.9 - cycle * 0.75;
     joints.rightKnee.rotation.x = 1.9 - cycle * 0.75;
 
-    // Arms flat by the sides
     joints.leftShoulder.rotation.set(0, 0, 0.05);
     joints.rightShoulder.rotation.set(0, 0, -0.05);
 
-    return 0.45; // Camera targets ground level
+    // --- GUIDES: Highlight Glutes/Hips lifting force ---
+    const scalePulse = 1.0 + Math.sin(time * 8.0) * 0.15;
+    const bridgePos = new THREE.Vector3(0, 0.5 + cycle * 0.75, -0.5); // global pelvic coordinates
+    guides.ringL.position.copy(bridgePos).add(new THREE.Vector3(0.18, 0, 0));
+    guides.ringL.rotation.set(0, 0, 0); // face camera
+    guides.ringL.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringL.visible = true;
+
+    guides.ringR.position.copy(bridgePos).add(new THREE.Vector3(-0.18, 0, 0));
+    guides.ringR.rotation.set(0, 0, 0);
+    guides.ringR.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringR.visible = true;
+
+    return {
+      focusY: 0.45,
+      // Lower profile angle looking from the side to capture hip extension
+      cameraOffset: new THREE.Vector3(3.2, 0.8, 2.0)
+    };
   },
 
-  // 4. Plank Shoulder Taps (Fully Refined & Smooth Animation)
-  plank: (joints, time, rootObject) => {
-    // Plank board position (horizontal, raised off the ground to prevent clipping)
+  // 4. Plank Shoulder Taps
+  plank: (joints, time, rootObject, _, guides) => {
     rootObject.rotation.x = -Math.PI / 2.3;
     rootObject.position.y = 0.75;
     
-    // Knees locked, ankles flexed
     joints.leftKnee.rotation.x = 0;
     joints.rightKnee.rotation.x = 0;
     joints.leftAnkle.rotation.x = 0.55;
     joints.rightAnkle.rotation.x = 0.55;
-
-    // Spine and hips completely straight (discipline)
     joints.pelvis.position.y = 1.9;
     joints.spine.rotation.x = 0;
 
-    // Loop cycle: 6 seconds duration
-    // 0s-1.5s: Right arm taps left shoulder
-    // 1.5s-3s: Stable hold
-    // 3s-4.5s: Left arm taps right shoulder
-    // 4.5s-6s: Stable hold
     const loopDuration = 6.0;
     const progress = (time % loopDuration) / loopDuration;
+    let tapIntensity = 0.0;
 
     if (progress < 0.25) {
-      // Quarter 1: Right arm lift and tap
-      const t = Math.sin((progress / 0.25) * Math.PI); // 0 -> 1 -> 0 curve
-      
-      // Right shoulder moves forward, inwards
+      const t = Math.sin((progress / 0.25) * Math.PI);
       joints.rightShoulder.rotation.x = -0.6 * t;
       joints.rightShoulder.rotation.z = -Math.PI / 6 + (Math.PI / 2) * t; 
-      joints.rightElbow.rotation.x = 1.6 * t; // bend elbow to reach shoulder
-      
-      // Left arm supports weight (slight shift)
+      joints.rightElbow.rotation.x = 1.6 * t;
       joints.leftShoulder.rotation.z = Math.PI / 7;
-      rootObject.position.x = 0.08 * t; // shift weight left
+      rootObject.position.x = 0.08 * t;
+      tapIntensity = t;
     } 
     else if (progress >= 0.5 && progress < 0.75) {
-      // Quarter 3: Left arm lift and tap
       const t = Math.sin(((progress - 0.5) / 0.25) * Math.PI);
-      
-      // Left shoulder moves forward, inwards
       joints.leftShoulder.rotation.x = -0.6 * t;
       joints.leftShoulder.rotation.z = Math.PI / 6 - (Math.PI / 2) * t;
-      joints.leftElbow.rotation.x = 1.6 * t; // bend elbow
-      
-      // Right arm supports weight
+      joints.leftElbow.rotation.x = 1.6 * t;
       joints.rightShoulder.rotation.z = -Math.PI / 7;
-      rootObject.position.x = -0.08 * t; // shift weight right
+      rootObject.position.x = -0.08 * t;
+      tapIntensity = t;
     } 
     else {
-      // Quarters 2 & 4: Stable plank, both hands flat on ground
       joints.leftShoulder.rotation.z = Math.PI / 6;
       joints.rightShoulder.rotation.z = -Math.PI / 6;
     }
 
-    return 0.5; // Focus camera down to plank floor height
+    // --- GUIDES: Highlight Core Stability Box ---
+    // Place wireframe box around chest/spine to show static core stability engagement
+    const corePos = new THREE.Vector3(0, 0.15, 0);
+    corePos.applyMatrix4(joints.chest.matrixWorld); // Torso position
+    guides.box.position.copy(corePos);
+    guides.box.rotation.copy(rootObject.rotation);
+    // Pulse box scale depending on shoulder tap load
+    const boxScale = 1.0 + tapIntensity * 0.1 + Math.sin(time * 5.0) * 0.03;
+    guides.box.scale.set(boxScale, boxScale, boxScale);
+    guides.box.visible = true;
+
+    return {
+      focusY: 0.5,
+      // Low side-diagonal camera looking down the length of the spine
+      cameraOffset: new THREE.Vector3(3.2, 0.6, 2.5)
+    };
   },
 
   // 5. Static Wall Sit
-  'wall-sit': (joints, time) => {
-    // Drop pelvis and push back against wall
+  'wall-sit': (joints, time, rootObject, _, guides) => {
     joints.pelvis.position.y = 1.35;
     joints.pelvis.position.z = -0.4;
     
-    // Hip and knees at sharp 90-degree angles
     joints.leftHip.rotation.x = 1.42; 
     joints.leftKnee.rotation.x = -1.42; 
     joints.leftAnkle.rotation.x = 0;
-
     joints.rightHip.rotation.x = 1.42;
     joints.rightKnee.rotation.x = -1.42;
     joints.rightAnkle.rotation.x = 0;
     
-    // Arms extended forward, shivering slightly under muscular burn
     const shiver = Math.sin(time * 35.0) * 0.015;
     joints.leftShoulder.rotation.z = Math.PI / 2;
     joints.leftShoulder.rotation.x = shiver;
     joints.rightShoulder.rotation.z = -Math.PI / 2;
     joints.rightShoulder.rotation.x = shiver;
 
-    return 1.35;
+    // --- GUIDES: Highlight Quadriceps static tension ---
+    const scalePulse = 1.0 + Math.sin(time * 12.0) * 0.1; // faster pulse representing fatigue
+    
+    const lPos = new THREE.Vector3(0.24, -0.3, 0);
+    lPos.applyMatrix4(joints.leftHip.matrixWorld);
+    guides.ringL.position.copy(lPos);
+    guides.ringL.rotation.set(0, 0, 0); // face camera
+    guides.ringL.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringL.visible = true;
+
+    const rPos = new THREE.Vector3(-0.24, -0.3, 0);
+    rPos.applyMatrix4(joints.rightHip.matrixWorld);
+    guides.ringR.position.copy(rPos);
+    guides.ringR.rotation.set(0, 0, 0);
+    guides.ringR.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringR.visible = true;
+
+    return {
+      focusY: 1.35,
+      // Perfect profile angle to evaluate hip/knee alignment
+      cameraOffset: new THREE.Vector3(3.2, 0.2, 1.8)
+    };
   },
 
   // 6. Active Horse Stance (Ma Bu - 马步)
-  'ma-bu': (joints, time) => {
-    // Sink hips down
+  'ma-bu': (joints, time, rootObject, _, guides) => {
     joints.pelvis.position.y = 1.25;
     
-    // Spread hips outward and squat
     joints.leftHip.rotation.z = Math.PI / 5;
     joints.leftHip.rotation.x = 1.25;
     joints.leftKnee.rotation.x = -1.65;
@@ -209,69 +265,98 @@ export const exerciseAnimations = {
     joints.rightKnee.rotation.x = -1.65;
     joints.rightAnkle.rotation.x = 0.45;
     
-    // Spine perfectly erect
     joints.spine.rotation.x = 0.05;
     
-    // Arms extended straight forward, palms flat
     joints.leftShoulder.rotation.z = Math.PI / 2;
     joints.leftShoulder.rotation.y = -0.1;
     joints.rightShoulder.rotation.z = -Math.PI / 2;
     joints.rightShoulder.rotation.y = 0.1;
 
-    return 1.25;
+    // --- GUIDES: Highlight Thigh load and structural balance ---
+    const scalePulse = 1.0 + Math.sin(time * 4.0) * 0.08;
+    const pelvisPos = new THREE.Vector3();
+    joints.pelvis.getWorldPosition(pelvisPos);
+    
+    guides.ringL.position.copy(pelvisPos).add(new THREE.Vector3(0, -0.4, 0));
+    guides.ringL.rotation.x = Math.PI / 2; // flat horizontal plane
+    guides.ringL.scale.set(scalePulse * 1.5, scalePulse * 1.5, 1.0); // wider ring representing squat floor
+    guides.ringL.visible = true;
+
+    return {
+      focusY: 1.25,
+      // Frontal camera to emphasize the wide structural stance
+      cameraOffset: new THREE.Vector3(0.0, 0.4, 4.0)
+    };
   },
 
   // 7. Downward Dog to Plank Flow
-  'down-dog': (joints, time, rootObject) => {
-    // Flow transition cycle (0 to 1)
-    const cycle = Math.sin(time * 0.45) * 0.5 + 0.5;
+  'down-dog': (joints, time, rootObject, _, guides) => {
+    const cycle = Math.sin(time * 0.45) * 0.5 + 0.5; // 0 to 1
     
     rootObject.position.y = 0.75 + cycle * 0.55;
-    rootObject.rotation.x = -Math.PI / 2.3 + cycle * 0.52; // V-shape tilt
+    rootObject.rotation.x = -Math.PI / 2.3 + cycle * 0.52;
     
     joints.pelvis.position.y = 1.9 - cycle * 0.25;
     joints.spine.rotation.x = cycle * 0.45;
     
-    // Hips flex deep in down dog
     joints.leftHip.rotation.x = cycle * 0.85;
     joints.rightHip.rotation.x = cycle * 0.85;
     
-    // Arms push overhead in down dog
     joints.leftShoulder.rotation.z = Math.PI / 6 - cycle * (Math.PI / 2.3);
     joints.rightShoulder.rotation.z = -Math.PI / 6 + cycle * (Math.PI / 2.3);
 
-    return 0.7 + cycle * 0.5; // camera pans up in down-dog and down in plank
+    // --- GUIDES: Highlight stretching spine vector ---
+    // Render a bounding box around chest and spine to indicate core stretch length
+    const corePos = new THREE.Vector3(0, 0, 0);
+    joints.spine.getWorldPosition(corePos);
+    guides.box.position.copy(corePos);
+    guides.box.rotation.copy(rootObject.rotation);
+    guides.box.scale.set(1.0, 1.0 + cycle * 0.4, 1.0); // box stretches along with down-dog pose!
+    guides.box.visible = true;
+
+    return {
+      focusY: 0.7 + cycle * 0.5,
+      // Fully side-on camera to display the peak V-shape
+      cameraOffset: new THREE.Vector3(3.8, 0.5, 0.5)
+    };
   },
 
   // 8. Crescent Lunge Active Hold
-  crescent: (joints, time) => {
+  crescent: (joints, time, rootObject, _, guides) => {
     joints.pelvis.position.y = 1.4;
     
-    // Left leg forward, bent knee
     joints.leftHip.rotation.x = -0.95;
     joints.leftKnee.rotation.x = 1.65;
     joints.leftAnkle.rotation.x = -0.7;
     
-    // Right leg back, straight knee
     joints.rightHip.rotation.x = 1.15;
     joints.rightKnee.rotation.x = -0.4;
     
-    // Arms high overhead
     joints.leftShoulder.rotation.z = Math.PI - 0.15;
     joints.rightShoulder.rotation.z = -Math.PI + 0.15;
-
-    // Slight spine extension
     joints.spine.rotation.x = -0.1;
 
-    return 1.4;
+    // --- GUIDES: Highlight front knee bend and back hip stretch ---
+    const scalePulse = 1.0 + Math.sin(time * 5.0) * 0.1;
+    
+    // Ring around front knee
+    const lPos = new THREE.Vector3(0, -0.6, 0);
+    lPos.applyMatrix4(joints.leftHip.matrixWorld);
+    guides.ringL.position.copy(lPos);
+    guides.ringL.rotation.set(0, 0, 0);
+    guides.ringL.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringL.visible = true;
+
+    return {
+      focusY: 1.4,
+      cameraOffset: new THREE.Vector3(3.2, 0.3, 2.5)
+    };
   },
 
   // 9. Deep Squat Hold (Malasana)
-  malasana: (joints, time) => {
-    // Deepest hip drop
+  malasana: (joints, time, rootObject, _, guides) => {
     joints.pelvis.position.y = 0.85;
     
-    // Wide hips flexed fully
     joints.leftHip.rotation.z = Math.PI / 4.5;
     joints.leftHip.rotation.x = 1.65;
     joints.leftKnee.rotation.x = -2.25;
@@ -282,69 +367,92 @@ export const exerciseAnimations = {
     joints.rightKnee.rotation.x = -2.25;
     joints.rightAnkle.rotation.x = 0.6;
     
-    // Palms together at chest (elbows pushing knees out)
     joints.leftShoulder.rotation.z = Math.PI / 3;
     joints.leftElbow.rotation.z = Math.PI / 2.1;
     joints.rightShoulder.rotation.z = -Math.PI / 3;
     joints.rightElbow.rotation.z = -Math.PI / 2.1;
 
-    return 0.9;
+    // --- GUIDES: Highlight deep ankle release and hip flexors ---
+    const scalePulse = 1.0 + Math.sin(time * 3.0) * 0.08;
+    const lPos = new THREE.Vector3(0, -0.55, 0);
+    lPos.applyMatrix4(joints.leftKnee.matrixWorld); // Left foot ankle
+    guides.ringL.position.copy(lPos);
+    guides.ringL.rotation.x = Math.PI / 2;
+    guides.ringL.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringL.visible = true;
+
+    const rPos = new THREE.Vector3(0, -0.55, 0);
+    rPos.applyMatrix4(joints.rightKnee.matrixWorld);
+    guides.ringR.position.copy(rPos);
+    guides.ringR.rotation.x = Math.PI / 2;
+    guides.ringR.scale.set(scalePulse, scalePulse, 1.0);
+    guides.ringR.visible = true;
+
+    return {
+      focusY: 0.9,
+      // Frontal low angle camera looking upwards at torso stability
+      cameraOffset: new THREE.Vector3(0.0, 0.1, 3.2)
+    };
   },
 
-  // 10. Seated Forward Fold (Paschimottanasana)
-  'forward-fold': (joints, time, rootObject) => {
-    // Sit flat
+  // 10. Seated Forward Fold
+  'forward-fold': (joints, time, rootObject, _, guides) => {
     rootObject.rotation.x = -Math.PI / 2;
     rootObject.position.z = -0.6;
     joints.pelvis.position.y = 0.25;
     
-    // Legs straight out in front
     joints.leftHip.rotation.x = 0;
     joints.rightHip.rotation.x = 0;
-    
-    // Fold spine and chest forward over legs
     joints.pelvis.rotation.x = 1.35;
     joints.spine.rotation.x = 0.45;
     
-    // Arms reaching forward to touch toes
     joints.leftShoulder.rotation.z = Math.PI / 2;
     joints.leftShoulder.rotation.x = 0.85;
     joints.rightShoulder.rotation.z = -Math.PI / 2;
     joints.rightShoulder.rotation.x = 0.85;
 
-    return 0.45; // Camera targets ground level
+    // --- GUIDES: Highlight lower back stretch curve ---
+    const spinePos = new THREE.Vector3();
+    joints.spine.getWorldPosition(spinePos);
+    guides.box.position.copy(spinePos);
+    guides.box.rotation.copy(rootObject.rotation);
+    guides.box.scale.set(0.9, 0.9, 0.9 + Math.sin(time * 3.0) * 0.05);
+    guides.box.visible = true;
+
+    return {
+      focusY: 0.45,
+      cameraOffset: new THREE.Vector3(3.2, 0.6, 1.8)
+    };
   },
 
-  // Water-Fire Balance alchemical reset
-  'water-fire': (joints, time, rootObject) => {
-    // Floating and slowly spinning
+  // Water-Fire Balance
+  'water-fire': (joints, time, rootObject, _, guides) => {
     const hover = Math.sin(time * 0.3) * 0.25;
     rootObject.position.y = 1.85 + hover;
     rootObject.rotation.y = time * 0.08;
     rootObject.rotation.x = Math.sin(time * 0.15) * 0.12;
     
-    // Spread limbs in zero gravity flow
     joints.leftShoulder.rotation.z = Math.PI / 2.3;
     joints.rightShoulder.rotation.z = -Math.PI / 2.3;
     joints.leftElbow.rotation.y = -Math.PI / 5;
     joints.rightElbow.rotation.y = Math.PI / 5;
-    
     joints.leftHip.rotation.x = 0.15;
     joints.rightHip.rotation.x = 0.15;
     joints.leftKnee.rotation.x = -0.25;
     joints.rightKnee.rotation.x = -0.25;
 
-    return 1.85 + hover;
+    return {
+      focusY: 1.85 + hover,
+      cameraOffset: new THREE.Vector3(0, 0.3, 4.5)
+    };
   },
 
-  // Fasting of the Heart breathing pacer / meditative hover
-  'xin-zhai': (joints, time, rootObject, activeExercise) => {
-    // Meditative lotus pose hovering
+  // Fasting of the Heart (Breathing waves)
+  'xin-zhai': (joints, time, rootObject, activeExercise, guides) => {
     const hover = Math.sin(time * 0.2) * 0.15;
     rootObject.position.y = 1.25 + hover;
     rootObject.position.z = -0.1;
     
-    // Cross legs
     joints.leftHip.rotation.z = Math.PI / 3.8;
     joints.leftHip.rotation.x = 1.35;
     joints.leftKnee.rotation.x = -2.15;
@@ -353,31 +461,55 @@ export const exerciseAnimations = {
     joints.rightHip.rotation.x = 1.35;
     joints.rightKnee.rotation.x = -2.15;
 
-    // Hands resting on knees
     joints.leftShoulder.rotation.z = Math.PI / 4;
     joints.leftElbow.rotation.z = Math.PI / 4.2;
     joints.rightShoulder.rotation.z = -Math.PI / 4;
     joints.rightElbow.rotation.z = -Math.PI / 4.2;
     
-    // Pulsing chest scale matching the breathing state
     let breathVolume = 1.0;
     if (activeExercise === 'inhale') {
-      // Rising expansion
       breathVolume = 1.0 + (time % 4.0) * 0.045;
     } else if (activeExercise === 'hold') {
-      // Retain max expansion
       breathVolume = 1.18;
     } else if (activeExercise === 'exhale') {
-      // Contract slowly
       breathVolume = 1.18 - (time % 8.0) * 0.022;
     }
     joints.chest.scale.set(breathVolume, 1.0, breathVolume);
 
-    return 1.25 + hover;
+    // --- GUIDES: Concentric expanding energy waves from chest ---
+    if (guides.waves && guides.waves.length > 0) {
+      const chestPos = new THREE.Vector3();
+      joints.chest.getWorldPosition(chestPos);
+
+      // Waves ripple out
+      const breathTime = time * 0.8;
+      guides.waves.forEach((wave, idx) => {
+        // Stagger wave offsets
+        const waveProgress = fract((breathTime + idx * 0.33) * 0.4); // 0 to 1 cycle
+        const radius = 0.2 + waveProgress * 2.2;
+        
+        // Recreate ring geometry or scale current mesh
+        wave.position.copy(chestPos);
+        wave.rotation.set(0, 0, 0); // face camera directly
+        wave.scale.set(radius, radius, 1.0);
+        
+        // Fade out as it expands
+        wave.material.opacity = (1.0 - waveProgress) * 0.55;
+        wave.visible = true;
+      });
+    }
+
+    return {
+      focusY: 1.25 + hover,
+      // Frontal close up for breathing focus
+      cameraOffset: new THREE.Vector3(0.0, 0.2, 3.2)
+    };
   }
 };
+
+const fract = (val) => val - Math.floor(val);
+
 export const getActiveAnimation = (id) => {
-  // If it's a breathing pacer phase, route to meditative posture 'xin-zhai'
   if (id === 'inhale' || id === 'hold' || id === 'exhale') {
     return exerciseAnimations['xin-zhai'];
   }
