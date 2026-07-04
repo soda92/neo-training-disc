@@ -246,11 +246,19 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
       waves.push(wave);
     }
 
+    // Vertical holographic grid wall for wall-sit.exe
+    const wallGeo = new THREE.PlaneGeometry(1.6, 2.6, 6, 10);
+    const wallMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa, wireframe: true, transparent: true, opacity: 0.35 });
+    const wall = new THREE.Mesh(wallGeo, wallMat);
+    wall.position.set(0, 1.3, -0.4); // pushed back to z=-0.85 to prevent Z-fighting with the chest mesh back at z=-0.83
+    guidesGroup.add(wall);
+
     const guides = {
       ringL,
       ringR,
       box: guideBox,
-      waves
+      waves,
+      wall
     };
 
     // --- RESIZE HANDLER ---
@@ -303,6 +311,7 @@ function ThreeCanvas({ activeTab, activeExercise, settings }) {
       ringL.visible = false;
       ringR.visible = false;
       guideBox.visible = false;
+      wall.visible = false;
       waves.forEach(w => { w.visible = false; });
 
       // --- PROCEDURAL ANIMATIONS FOR EXERCISES ---

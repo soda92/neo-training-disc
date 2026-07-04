@@ -132,15 +132,19 @@ export const exerciseAnimations = {
     joints.leftShoulder.rotation.set(0, 0, 0.05);
     joints.rightShoulder.rotation.set(0, 0, -0.05);
 
-    // --- GUIDES: Highlight Glutes/Hips lifting force ---
+    // --- GUIDES: Highlight Knee Stabilizers ---
     const scalePulse = 1.0 + Math.sin(time * 8.0) * 0.15;
-    const bridgePos = new THREE.Vector3(0, 0.5 + cycle * 0.75, -0.5); // global pelvic coordinates
-    guides.ringL.position.copy(bridgePos).add(new THREE.Vector3(0.18, 0, 0));
+    
+    const kneeLPos = new THREE.Vector3();
+    joints.leftKnee.getWorldPosition(kneeLPos);
+    guides.ringL.position.copy(kneeLPos);
     guides.ringL.rotation.set(0, 0, 0); // face camera
     guides.ringL.scale.set(scalePulse, scalePulse, 1.0);
     guides.ringL.visible = true;
 
-    guides.ringR.position.copy(bridgePos).add(new THREE.Vector3(-0.18, 0, 0));
+    const kneeRPos = new THREE.Vector3();
+    joints.rightKnee.getWorldPosition(kneeRPos);
+    guides.ringR.position.copy(kneeRPos);
     guides.ringR.rotation.set(0, 0, 0);
     guides.ringR.scale.set(scalePulse, scalePulse, 1.0);
     guides.ringR.visible = true;
@@ -212,7 +216,7 @@ export const exerciseAnimations = {
   // 5. Static Wall Sit
   'wall-sit': (joints, time, rootObject, _, guides) => {
     joints.pelvis.position.y = 1.35;
-    joints.pelvis.position.z = -0.4;
+    joints.pelvis.position.z = -0.64; // Chest back is at z = pelvis.z - 0.19 (half-chest depth) = -0.83, making it touch the wall flush
     
     joints.leftHip.rotation.x = 1.42; 
     joints.leftKnee.rotation.x = -1.42; 
@@ -243,6 +247,11 @@ export const exerciseAnimations = {
     guides.ringR.rotation.set(0, 0, 0);
     guides.ringR.scale.set(scalePulse, scalePulse, 1.0);
     guides.ringR.visible = true;
+
+    // Show holographic virtual wall guide
+    if (guides.wall) {
+      guides.wall.visible = true;
+    }
 
     return {
       focusY: 1.35,
